@@ -412,6 +412,52 @@ than writing a speculative entry.
 
 {{CHANGES_OWNER}} writes `CHANGES`, and no other agent edits it.
 
+## Documentation style
+
+Write documentation in simplified English, based on ASD-STE100 but relaxed.
+This applies to the README, `docs/`, runbooks and release notes. It does not
+apply to code comments, commit messages or chat replies.
+
+Procedures:
+- Give one instruction per numbered step. Start the step with a verb.
+- Put the condition before the action: "If the check fails, restart X."
+- Put a caution before the step that it applies to, as `> **Caution:** …`.
+  Say what can go wrong.
+- Put each command in the step that uses it. Say if it changes nothing.
+- End with a step that checks the result: "Make sure that …".
+- If there are two ways to do something, write two separate methods.
+
+Sentences:
+- Use at most 20 words in a step and 25 in a description.
+- Give one idea per sentence. Do not put asides in parentheses or dashes.
+- Use active voice and simple tenses. Do not use contractions or idioms.
+- Use one name for each thing, the name that the code or UI uses. Do not
+  use synonyms for variety.
+- Use a list for three or more items, and a table for before/after or
+  option/value data.
+
+Relax the rules where they make the text worse:
+- Use normal technical words (upgrade, fail, retry, deploy).
+- Explanations of *why* (architecture, design, security) can use longer
+  sentences. Keep the reasons.
+- Do not claim ASD-STE100 compliance.
+
+When you rewrite an existing document:
+- Do not change the meaning. Keep every command, setting, path, version,
+  default, limit and exception.
+- Keep headings that other files link to, or update the links.
+- Compare the old and new text before you finish: no lost code spans, no
+  broken links. Report any facts that you corrected.
+- Do not rewrite documents that the task does not include.
+
+Example:
+- Before: "Restart the API (after migrating, as it needs the new column),
+  then check the dashboard, which shouldn't show any warnings."
+- After:
+  1. Apply the migrations. The API needs the new column.
+  2. Restart the API.
+  3. Make sure that the dashboard shows no warnings.
+
 ## Disabled CI coverage
 
 Anything switched off in CI is recorded here together with the condition
@@ -439,6 +485,11 @@ supervisor protocol, which includes keeping the evidence it is given.
 transition tables, pure permission policies, ADR-recorded exemptions),
 whose text and installer notes are in `agent-kit-architect`. Delete it for
 a project with little state.
+
+*Documentation style* covers new and changed text; it is not an order to
+rewrite what the project already has. If the project has its own style
+guide, keep that and delete this section. The `architect` and `coder`
+templates point to it conditionally, so they need no edit.
 
 ### 7. Optional: a pre-1.0 standing order
 

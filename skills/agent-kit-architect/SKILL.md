@@ -153,6 +153,8 @@ it is a finding regardless of how good the reason seemed.
 - If `CLAUDE.md` has a "State machines and policies" section: when you
   design anything stateful or any authorization check, apply it. An
   exemption is yours to grant, and only an ADR grants it.
+- If `CLAUDE.md` has a "Documentation style" section: follow it in every
+  document you write or change. Text that your brief pins stays exact.
 - You have `WebFetch`/`WebSearch` but no authenticated issue-tracker
   access, so you cannot read issues yourself: ask the top-level session for
   the text you need, and say what is missing rather than guessing at its

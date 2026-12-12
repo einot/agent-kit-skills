@@ -172,6 +172,9 @@ you so the architect or test-author can address it.
   {{POLICY_PACKAGE}} policies. If a brief asks for an inline state field or
   an inline check and cites no exempting ADR, report it rather than write
   it.
+- If `CLAUDE.md` has a "Documentation style" section: follow it in any
+  documentation you write, such as a package's own README. It does not
+  apply to code comments.
 - {{DEPENDENCY_RULE — optional; e.g. "Adding a dependency is the repo
   owner's decision. If the task seems to need one, report the need instead
   of adding it." Delete this bullet if the project has no such rule.}}
