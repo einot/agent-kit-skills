@@ -36,7 +36,14 @@ once, not in four copies.
 
 Both hooks **fail closed**. Claude Code blocks a tool call only when a hook
 exits 2. Without this rule, a guard that crashes on unexpected input would
-allow the call. The hooks refuse these inputs:
+allow the call.
+
+A guard that is missing, or that does not finish, cannot refuse anything. For
+this reason, each guard entry in the wiring has `"onFailure": "block"`. Claude
+Code then refuses the call itself. This option needs Claude Code 2.1.295 or
+later.
+
+The hooks refuse these inputs:
 
 - a payload that they cannot read
 - a path with a `.` or `..` component
@@ -103,7 +110,9 @@ skill and the six agent skills that it points to. Then it does these install
 steps:
 
 1. It copies `path-guard.sh` and `bash-guard.sh` into `.claude/hooks/`.
-2. It writes the guard wiring into `.claude/settings.json`.
+2. It writes the guard wiring into `.claude/settings.json`. It also sets
+   `worktree.baseRef` to `head`, so that `coder` starts from the commit that
+   you have checked out.
 3. It writes the six agent definitions into `.claude/agents/`. It fills each
    skill's placeholders, such as source directories, test directories and
    gate commands, from what it finds in your project. It asks you for what
@@ -170,9 +179,10 @@ Know these two consequences before you trust an install:
 
 ## The guards are tested here
 
-`tests/hooks/` runs both hooks as real subprocesses. The suite has 1,411
-cases once parametrised. Each case feeds a hook a `PreToolUse` payload, and
-asserts on the exit status and the refusal text.
+`tests/hooks/` runs both hooks as real subprocesses. The suite has 1,418
+cases once parametrised. Almost every case feeds a hook a `PreToolUse`
+payload, and asserts on the exit status and the refusal text. Seven cases
+check that each documented guard entry has `"onFailure": "block"`.
 
 The "configured" tests run every policy in these two files:
 

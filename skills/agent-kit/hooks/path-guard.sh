@@ -94,7 +94,9 @@
 #   the top-level session's included, until jq is restored from outside
 #   the session. A guard process that never finishes (killed by a signal
 #   or by the hook timeout), or a hook command that cannot start, is
-#   outside what the script can do.
+#   outside what the script can do. The wiring covers those: each entry
+#   carries `"onFailure": "block"` (Claude Code 2.1.295 or later), without
+#   which Claude Code lets the call through.
 #
 # NUL GATE (ADR-0018 decision 17, third amendment).
 #

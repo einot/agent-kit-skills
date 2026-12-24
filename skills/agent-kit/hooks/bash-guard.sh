@@ -130,7 +130,9 @@
 #   the top-level session's included, until jq is restored from outside
 #   the session. A guard process that never finishes (killed by a signal
 #   or by the hook timeout), or a hook command that cannot start, is
-#   outside what the script can do.
+#   outside what the script can do. The wiring covers those: each entry
+#   carries `"onFailure": "block"` (Claude Code 2.1.295 or later), without
+#   which Claude Code lets the call through.
 #
 # WIRING -- read this before believing the guard is doing anything.
 #
@@ -855,9 +857,11 @@ esac
 # checks below scale worse than linearly with the command: they use bash
 # pattern substitution and per-word loops over the command and its tokens,
 # and under bash 3.2 their cost grows much faster than the length. A hook
-# that runs past its timeout (60 s by default) may let the command through
-# unchecked, so a slow check is a bypass, and the one bound that holds for
-# every check, present and future, is a bound on the input.
+# that runs past its timeout (60 s in the kit's wiring) lets the command
+# through unchecked unless the entry carries `"onFailure": "block"`. So a
+# slow check is a bypass, or at best a refused honest command, and the one
+# bound that holds for every check, present and future, is a bound on the
+# input.
 #
 # Measured on bash 3.2 by a deployment that runs this guard: 8,192
 # characters of quotes or backslashes took about 30 s to check, and 50,000
@@ -865,7 +869,7 @@ esac
 # ASCII and multibyte patterns (quotes, backslashes, `&&` chains, repeated
 # `git log -p`, Latin, CJK and emoji text) all checked in under 6 s. This
 # kit's own record is the same shape: a 16,384-character command took
-# 28.8 s alone on macOS bash 3.2 (VERIFICATION.md), half the default
+# 28.8 s alone on macOS bash 3.2 (VERIFICATION.md), half the wired
 # timeout for a command of plain words, which leaves too thin a margin for
 # a worse one. No read-only inspection command needs to be long; the
 # longest an auditor sent on that deployment was about 200 characters.
@@ -1218,8 +1222,8 @@ done
 # subscript: on bash 3.2 a 16,000-character quoted argument took over 6 s
 # to scan with the loop this replaces, and a deployment measured a
 # 100,000-character command at 108 s. A hook that runs past its timeout (60
-# s by default) may let the command through unchecked, so a slow check is a
-# bypass. jq's reduce over the code points is linear. The command length
+# s in the kit's wiring) lets the command through unchecked unless its entry
+# carries `"onFailure": "block"`, so a slow check can be a bypass. jq's reduce over the code points is linear. The command length
 # bound above now caps its input at 2,048 bytes as well, so the jq scan is
 # a second line rather than the only one. The scan reads the
 # same `command_str` every other check here reads, so it judges exactly

@@ -62,7 +62,9 @@ outside the policy's root, a guarded path outside printable ASCII, a search
 pattern that climbs out of the searched directory, a Bash command over
 2,048 bytes, and a NUL byte anywhere. `VERIFICATION.md` records which of
 these were exploitable end to end by a dispatched agent and which were
-weaknesses of the hook alone.
+weaknesses of the hook alone. What a script cannot do is refuse a call when
+it never starts or never finishes, so the wiring does that part: every
+guard entry carries `"onFailure": "block"`.
 
 **Guards are only real once they have fired.** Hook configuration lives in
 `.claude/settings.json`, never in an agent file's `hooks:` frontmatter,
@@ -134,7 +136,7 @@ reasoning behind rules that look arbitrary until you know what broke.
 ### 2. Wire the guards in `.claude/settings.json`
 
 **This is the step that makes the difference between a guard and a
-decoration.** Read all five points before writing the file.
+decoration.** Read all six points before writing the file.
 
 **Hooks go in `.claude/settings.json`, never in an agent file's
 frontmatter.** `hooks:` is a documented frontmatter field, but a guard
@@ -199,10 +201,35 @@ confirmed by dispatch: the payload's `cwd` for such an agent is its
 worktree, so `PATH_ROOT='cwd'` does not lock it out of its own files.
 `coder` gets `cwd`; every other policy gets `project`.
 
-The wiring:
+**Every guard entry carries `"onFailure": "block"` and a `timeout`.** By
+default Claude Code lets the call through when a hook times out or its
+command cannot start, and the script cannot help, because it is not
+running. Tested by dispatch with this kit's path guard: with the script
+missing, and again with it hung past its timeout, a `coder` wrote the test
+file its policy denies; with `"onFailure": "block"` both writes were
+refused. `VERIFICATION.md` has the table. Three consequences:
+
+- It needs Claude Code 2.1.295 or later. Check `claude --version` on every
+  machine that will run the agents; do not count on the option in an older
+  version.
+- It applies before any scoping, because the script that reads
+  `SCOPE_AGENT_TYPES` is the thing that failed. If a guard script goes
+  missing, every call its matcher covers is refused, the top-level
+  session's included, until the script is restored from outside the
+  session. So copy the scripts (step 1) before you write the wiring.
+- `timeout` is in seconds. The guards' input bounds were chosen against
+  60, and the slowest worst-case command measured took under 6. Claude
+  Code's own default is 600, which would let a hung guard stall a call for
+  ten minutes before refusing it.
+
+The wiring (the `worktree` key is for `coder`; see `agent-kit-coder`,
+*Worktree isolation*):
 
 ````json
 {
+  "worktree": {
+    "baseRef": "head"
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -210,7 +237,9 @@ The wiring:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='architect' PATH_ROOT='project' ALLOW_GLOBS='{{DOC_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='architect' PATH_ROOT='project' ALLOW_GLOBS='{{DOC_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -219,7 +248,9 @@ The wiring:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='coder' PATH_ROOT='cwd' EXEMPT_GLOBS='Makefile' DENY_GLOBS='{{DENY_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='coder' PATH_ROOT='cwd' EXEMPT_GLOBS='Makefile' DENY_GLOBS='{{DENY_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -228,7 +259,9 @@ The wiring:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' ALLOW_GLOBS='{{TEST_WRITE_ALLOW_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json .git .git/* */.git */.git/*' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' ALLOW_GLOBS='{{TEST_WRITE_ALLOW_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json .git .git/* */.git */.git/*' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -237,7 +270,9 @@ The wiring:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' EXEMPT_GLOBS='{{TEST_READ_EXEMPT_GLOBS}}' DENY_GLOBS='{{IMPL_DENY_GLOBS}} .claude .claude/* .git .git/* build build/* dist dist/* htmlcov htmlcov/* .coverage .coverage.* {{TOOL_CACHE_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' EXEMPT_GLOBS='{{TEST_READ_EXEMPT_GLOBS}}' DENY_GLOBS='{{IMPL_DENY_GLOBS}} .claude .claude/* .git .git/* build build/* dist dist/* htmlcov htmlcov/* .coverage .coverage.* {{TOOL_CACHE_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -246,7 +281,9 @@ The wiring:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='security-auditor' ALLOW_CMDS='{{ALLOW_CMDS}}' ALLOW_GIT_SUBCMDS='{{ALLOW_GIT_SUBCMDS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/bash-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='security-auditor' ALLOW_CMDS='{{ALLOW_CMDS}}' ALLOW_GIT_SUBCMDS='{{ALLOW_GIT_SUBCMDS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/bash-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -266,7 +303,7 @@ optional `coder` Bash tripwire, filled in for a Python project laid out as
 suite in `tests/hooks/` against it on every push, so each glob in it is
 known to refuse what it must. When adapting, start from that file.
 
-Four things the template gets right that a naive version gets wrong:
+Five things the template gets right that a naive version gets wrong:
 
 - **Agent configuration is denied to every write-capable agent**:
   `.claude/`, `CLAUDE.md`, `CLAUDE.local.md` and `.mcp.json`, at the top
@@ -289,6 +326,8 @@ Four things the template gets right that a naive version gets wrong:
 - **`coder` gets `PATH_ROOT='cwd'`**, for the worktree reason above —
   defence in depth for the main checkout, and the only barrier observed
   for paths outside the project.
+- **Every entry blocks when its guard fails to run**, for the `onFailure`
+  reason above.
 
 ### 3. The write-capable agents
 
@@ -379,7 +418,9 @@ trust dialog to have been accepted, which a headless session never does.
 Hook configuration is read from the *main checkout*, not from a
 worktree-isolated agent's checkout — so a `coder` dispatch is fenced by
 whatever the main checkout's `settings.json` says at that moment, and the
-copy in its worktree is inert. Verify any guard change the only way that
+copy in its worktree is inert. Every guard entry keeps
+`"onFailure": "block"`: without it, a guard that is missing or times out
+lets the call through. Verify any guard change the only way that
 counts: put it in the main checkout, dispatch a real agent, and have it
 attempt an operation the policy must refuse. A test that pins the wiring
 is worth having, but a passing test is not a fired hook.
@@ -567,6 +608,11 @@ pairing can only answer `unverified`.
    prints nothing: a leftover placeholder or a doubled backtick means a
    substitution went wrong, and installs have shipped both. (The pattern
    skips the ```` ```json ```` fences several templates contain.)
+   `claude --version` is 2.1.295 or later, and this prints `true`:
+
+   ```bash
+   jq '[.hooks.PreToolUse[].hooks[] | select(.command // "" | test("-guard[.]sh"))] | length > 0 and all(.onFailure == "block" and .timeout != null)' .claude/settings.json
+   ```
 2. `coder` is denied an edit to a test file and to a spec file, and the
    refusal text comes from the path guard. A platform message about
    "allowed working directories" instead means the guard never ran.
@@ -584,11 +630,12 @@ pairing can only answer `unverified`.
    use a write to the main checkout as the test that `PATH_ROOT='cwd'` is
    in force: Claude Code's worktree check refuses that write before the
    guard sees it, so it is refused whether or not the policy is right.
-   `tests/hooks/` is what exercises `PATH_ROOT` itself. The worktree is
-   cut from the default branch, not from the branch checked out (see
-   `agent-kit-coder`, *Resume, don't refork*), so while the install is
-   unmerged it lacks the kit's own files. That is expected: the guards
-   come from the main checkout.
+   `tests/hooks/` is what exercises `PATH_ROOT` itself. With
+   `"baseRef": "head"` the worktree is cut from the commit checked out in
+   the main checkout, so its `HEAD` must match (see `agent-kit-coder`,
+   *Worktree isolation*). It lacks whatever is uncommitted, which may
+   include the kit's own files. That is expected: the guards come from
+   the main checkout.
 4. `architect` is denied a write outside its doc/schema allowlist, and has
    no `Agent` tool.
 5. If `security-auditor` has Bash: it is denied a command whose name is

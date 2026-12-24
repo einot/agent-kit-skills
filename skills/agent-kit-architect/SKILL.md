@@ -231,7 +231,9 @@ the step that decides whether the guard is a boundary or a decoration:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='architect' PATH_ROOT='project' ALLOW_GLOBS='{{DOC_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='architect' PATH_ROOT='project' ALLOW_GLOBS='{{DOC_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -243,7 +245,7 @@ the step that decides whether the guard is a boundary or a decoration:
 Merge this entry into the file's existing `PreToolUse` array rather than
 replacing it; each guarded agent in the kit contributes its own entry.
 
-Four things about this wiring are load-bearing:
+Five things about this wiring are load-bearing:
 
 - **Never use the agent file's `hooks:` frontmatter.** It is a documented
   field, but a guard declared there did not fire in the environment this
@@ -252,6 +254,10 @@ Four things about this wiring are load-bearing:
   it fires appears to depend on workspace-trust state that is invisible
   from the repository, so it can look enforced on one machine and do
   nothing on another. `settings.json` hooks fired in every test.
+- **`"onFailure": "block"` and `timeout` stay on the entry.** They refuse
+  the call when the guard is missing or does not finish; without them
+  Claude Code lets it through. Needs Claude Code 2.1.295 or later. See
+  `agent-kit`, *Wire the guards*.
 - **`SCOPE_AGENT_TYPES` is required.** A `settings.json` hook is
   session-wide: it sees calls from every agent and from the top-level
   session. Without the scope, this allowlist would confine the session
@@ -423,8 +429,20 @@ it — and `architect` is a good candidate, for the leverage reason below.
 - **Pin with a floating alias** (`model: opus`), never a versioned id: a
   versioned pin goes stale silently when a newer model ships, and nothing
   tells you.
-- `effort:` (`low`, `medium`, `high`, `xhigh`, `max`) can be pinned the
-  same way.
+- **Pin `effort:` with it** (`low`, `medium`, `high`, `xhigh`, `max`). The
+  session's effort level does not carry over to an agent on a different
+  model, and the current Opus and Sonnet models default to `medium`, so a
+  pinned model without a pinned effort can quietly run lower than you
+  meant. Start here at `high`. That is a judgement, not a measurement:
+  raise it only where you see better results, since the levels above cost
+  more and do not reliably gain. Setting `CLAUDE_CODE_EFFORT_LEVEL` in the
+  environment overrides the field.
+
+  ```yaml
+  model: opus
+  effort: high
+  ```
+
 - Say in the agent file *why*, so a later reader does not "fix" the
   inconsistency with the other agents. A ready-made block, to append to
   the agent file:
@@ -451,8 +469,8 @@ as an oversight. Agent configuration changes only on a direct instruction
 from {{OWNER}}.
 ````
 
-`{{MODEL}}` names the alias in words ("the newest Opus model, at maximum
-effort"); `{{OWNER}}` is whoever decides agent configuration ("the repo
+`{{MODEL}}` names the alias and effort in words ("the newest Opus model, at
+high effort"); `{{OWNER}}` is whoever decides agent configuration ("the repo
 owner", "the user").
 
 ## How it fits the rest of the kit

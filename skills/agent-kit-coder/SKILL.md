@@ -242,7 +242,9 @@ anything around it.
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='coder' PATH_ROOT='cwd' EXEMPT_GLOBS='Makefile' DENY_GLOBS='{{DENY_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='coder' PATH_ROOT='cwd' EXEMPT_GLOBS='Makefile' DENY_GLOBS='{{DENY_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -277,7 +279,7 @@ there it is the fix, not a second line. The same dispatch confirmed the
 assumption it rests on — the payload's `cwd` is the worktree — and that
 the agent can still write its own files.
 
-Four things about this wiring are load-bearing, and the last one bites
+Five things about this wiring are load-bearing, and the last one bites
 this agent specifically:
 
 - **Never use the agent file's `hooks:` frontmatter.** It is a documented
@@ -287,6 +289,10 @@ this agent specifically:
   it fires appears to depend on workspace-trust state that is invisible
   from the repository, so it can look enforced on one machine and do
   nothing on another. `settings.json` hooks fired in every test.
+- **`"onFailure": "block"` and `timeout` stay on the entry.** They refuse
+  the call when the guard is missing or does not finish; without them
+  Claude Code lets it through. Needs Claude Code 2.1.295 or later. See
+  `agent-kit`, *Wire the guards*.
 - **`SCOPE_AGENT_TYPES` is required.** A `settings.json` hook is
   session-wide: it sees calls from every agent and from the top-level
   session. Without the scope, this denylist would also stop the session
@@ -463,20 +469,38 @@ session applies the diff. State that in the brief; a worker that does not
 know is a worker that guesses. In the no-Bash build there is only one
 answer: the session runs the merge bar and commits in the worktree.
 
+**Start worktrees from the branch you are on.** Set this in the main
+checkout's `.claude/settings.json`:
+
+````json
+{
+  "worktree": {
+    "baseRef": "head"
+  }
+}
+````
+
+A new `coder` worktree is then cut from the commit checked out in the main
+checkout. Without the setting it is cut from the remote's default branch,
+so a `coder` dispatched for a feature branch cannot see that branch's
+unmerged work. Tested by dispatch both ways. Two things to know:
+
+- **It carries commits, not uncommitted edits.** `architect` and
+  `test-author` write into the main checkout, so commit their work before
+  dispatching the `coder` that depends on it.
+- **The base is whatever is checked out.** Check out the right branch
+  first, and confirm the worktree's base in the git evidence. The setting
+  applies to every worktree Claude Code creates in the project, not only
+  `coder`'s.
+
 Four operating notes, each observed rather than designed:
 
-- **Resume, don't refork.** A fresh `coder` worktree was cut from the
-  default branch, not from whatever branch the session had checked out. A
-  follow-up that builds on unmerged work therefore resumes the same
-  `coder`, whose worktree still holds it; a new dispatch would start
-  without it. Before resuming, snapshot the worktree (commit it, or save
-  `git diff`) so `supervisor` can be given exactly the second round's
-  changes. The same goes for work on a feature branch: the first `coder`
-  dispatch for it still starts from the default branch, so it cannot see
-  the branch's unmerged changes. Check the worktree's base in the git
-  evidence. If the work depends on those changes, land them first, or
-  resume a `coder` whose worktree already has them. Then move the result
-  onto the feature branch by cherry-pick.
+- **Resume, don't refork.** A follow-up that builds on work still sitting
+  in a `coder`'s worktree resumes that same `coder`; a new dispatch would
+  start without it, until you have merged or cherry-picked it onto the
+  branch you are on. Before resuming, snapshot the worktree (commit it, or
+  save `git diff`) so `supervisor` can be given exactly the second round's
+  changes.
 - **Reconcile by git, not by cross-worktree edits.** In the environment
   observed, the session was refused edits to files in another worktree of
   the same repository. That is harness behaviour, not something this kit
@@ -573,7 +597,9 @@ expected failures only when that bash is older than 4.
   "hooks": [
     {
       "type": "command",
-      "command": "SCOPE_AGENT_TYPES='coder' LITERAL_ONLY='1' DENY_ADVICE='stop-and-report' ALLOW_CMDS='ls cat head tail wc stat find grep rg jq diff cmp pwd git uv make' ALLOW_GIT_SUBCMDS='status diff log show rev-parse ls-files add commit merge' ALLOW_UV_RUN_TARGETS='pytest ruff' ALLOW_MAKE_TARGETS='{{MAKE_GATE_TARGETS}}' WRITE_DENY_GLOBS='{{DENY_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/bash-guard.sh"
+      "command": "SCOPE_AGENT_TYPES='coder' LITERAL_ONLY='1' DENY_ADVICE='stop-and-report' ALLOW_CMDS='ls cat head tail wc stat find grep rg jq diff cmp pwd git uv make' ALLOW_GIT_SUBCMDS='status diff log show rev-parse ls-files add commit merge' ALLOW_UV_RUN_TARGETS='pytest ruff' ALLOW_MAKE_TARGETS='{{MAKE_GATE_TARGETS}}' WRITE_DENY_GLOBS='{{DENY_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/bash-guard.sh",
+      "timeout": 60,
+      "onFailure": "block"
     }
   ]
 }
