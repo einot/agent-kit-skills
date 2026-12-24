@@ -19,6 +19,13 @@ Companions: `agent-kit-architect`, `agent-kit-coder`,
 Edit and no Write, it cannot fix anything it finds, and it reports in JSON
 so the session can act on it mechanically.
 
+It runs **before each release, not after each feature**. `reviewer` covers
+each change as it lands; the audit covers what those changes add up to at
+the boundary, once, on the commit that ships. The session-side rule is the
+*Security audit before a release* section of the governance template in
+`agent-kit`. Install it with the agent: the agent cannot see a release
+coming, so without that rule nothing triggers the audit.
+
 Three things distinguish it from a generic security checklist and are
 worth preserving when you adapt it:
 
@@ -89,7 +96,7 @@ or vendored), and delete both when none is.
 ````markdown
 ---
 name: security-auditor
-description: Read-only security review of {{PROJECT}} code, focused on the {{BOUNDARY_NAME}} (auth, validation, rate limiting, dedup) and anything handling untrusted input. Read-only — no edits, and Bash fenced by a guard hook to read-only inspection tooling. Emits findings as JSON only. Use after coder finishes a change touching the externally-reachable surface, auth, or any public API.
+description: Read-only security review of {{PROJECT}} code, focused on the {{BOUNDARY_NAME}} (auth, validation, rate limiting, dedup) and anything handling untrusted input. Read-only — no edits, and Bash fenced by a guard hook to read-only inspection tooling. Emits findings as JSON only. Use before a release, on the commit to be released, or when the user asks for an audit. Do not use after each feature or change; reviewer covers those.
 tools: Read, Grep, Glob, Bash
 skills:
   - {{SECURITY_METHODOLOGY_SKILL}}
@@ -214,6 +221,13 @@ is enabled for validator scripts, it vouches for *which* script runs,
 never for what that script does.
 
 ## What to review
+
+You are normally run before a release. Your brief names the commit to be
+released and the files changed since the last audited release. Cover the
+whole priority list below, not only the changed files, and look hardest at
+what changed: a change elsewhere can expose code that did not change. If
+the brief names a narrower scope, such as a fix to re-audit, stay within
+it and say so in `answers`.
 
 Priority order:
 
@@ -453,7 +467,7 @@ indistinguishable from "didn't look".
 
 Same as `reviewer`: parse the JSON, turn each finding into a `coder` brief
 (or an `architect` brief when the interface itself is unsafe), re-audit
-after the fix. A `critical` finding should block the merge, not join a
+after the fix. A `critical` finding blocks the release; it does not join a
 backlog.
 
 `needs-validation` findings are not a backlog either. They are the ones a
@@ -465,7 +479,7 @@ agent was honest about.
 ## How it fits the rest of the kit
 
 ```text
-coder ──diff──▶ security-auditor ──▶ findings JSON ──▶ session ──▶ coder / architect
+release commit ──▶ security-auditor ──▶ findings JSON ──▶ session ──▶ coder / architect
                        │
         (fenced-Bash build only) ──▶ supervisor ──▶ any finding stops everything
 ```

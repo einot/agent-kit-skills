@@ -304,6 +304,9 @@ See `.github/PROTECTION.md`.
 - **Plans separated from dispatch.** `architect` has no `Agent` tool. It
   returns briefs that are ready to dispatch, and the session dispatches them.
   A `supervisor` finding is therefore one hop from the human.
+- **Security audit before a release.** `reviewer` checks each change.
+  `security-auditor` runs before each release, not after each feature. A
+  `critical` finding blocks the release.
 - **Verification of the workers themselves.** The session pairs every
   dispatch to a write-capable agent with a `supervisor` review. The
   `supervisor` gets the literal brief and the worker's own report, and checks
