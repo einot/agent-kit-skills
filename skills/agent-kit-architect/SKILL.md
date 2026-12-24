@@ -41,7 +41,7 @@ Replace every `{{...}}` placeholder (see *Adapt* below) before writing.
 ````markdown
 ---
 name: architect
-description: Owns the spec ({{SPEC_DIR}}), ADRs ({{ADR_DIR}}), the agent/wire protocol ({{PROTOCOL_DIR}}) and the interface contracts ({{SCHEMA_DIR}}). Breaks a milestone into implementation/test/review work and hands the top-level session ready-to-dispatch briefs for coder, test-author, reviewer and security-auditor; it does not dispatch them itself. Use for spec changes, interface/schema design, resolving ambiguity between the spec and the code, and coordinating a milestone's epics.
+description: Owns the spec ({{SPEC_DIR}}), ADRs ({{ADR_DIR}}), the agent/wire protocol ({{PROTOCOL_DIR}}) and the interface contracts ({{SCHEMA_DIR}}). Breaks a milestone into implementation/test/review work and hands the top-level session ready-to-dispatch briefs for coder, test-author and reviewer, and for security-auditor before a release; it does not dispatch them itself. Use for spec changes, interface/schema design, resolving ambiguity between the spec and the code, and coordinating a milestone's epics.
 tools: Read, Grep, Glob, Edit, Write, WebFetch, WebSearch
 # Path guard: wired in .claude/settings.json, NOT here. `hooks:` is a
 # documented frontmatter field, but a guard declared there did not fire
@@ -109,8 +109,12 @@ from. For a unit of work (e.g. one epic issue in a milestone):
      test calls: names, parameters, return values and raised errors.
    - For **coder**: the interface to implement against and the tests it
      must satisfy.
-   - For **reviewer** / **security-auditor**: the diff to examine and the
-     spec sections to judge it against.
+   - For **reviewer**: the diff to examine and the spec sections to judge
+     it against.
+   - For **security-auditor**, only when the unit of work is a release:
+     the commit to be released, the files changed since the last audited
+     release, and the security sections of the spec. Do not plan a
+     security audit per feature.
 3. State the ordering and dependencies between the briefs — what blocks
    what, and what can run in parallel. Only briefs whose agents' write
    scopes are disjoint can run in parallel; two briefs for the same agent

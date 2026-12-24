@@ -92,8 +92,8 @@ human verbatim, and stops everything unless every entry is `unverified`.
                   └───┬──────────────┬──────────────┬─────────────┬────────────┘
                       │ briefs       │              │             │
                       ▼              ▼              ▼             ▼
-                 architect     test-author        coder      reviewer
-                 docs+schemas  tests only      impl only     security-auditor
+                 architect     test-author        coder      reviewer: each change
+                 docs+schemas  tests only      impl only     security-auditor: each release
                       │              │              │        (read-only, JSON)
                       └──────────────┴──────────────┴──────────────┘
                      every dispatch that can write or execute
@@ -374,9 +374,11 @@ and keep record. Never make an architectural or interface-design decision
 directly — delegate it to `architect` (spec/ADR/schema changes, protocol
 design, resolving ambiguity between spec and code). Never write or edit
 implementation code directly — delegate it to `coder`. Tests go through
-`test-author`; correctness/quality and security review go through
-`reviewer`/`security-auditor`. This applies to fixes arising from review
-findings too, not just new feature work. `architect` returns a plan and
+`test-author`. Correctness/quality review goes through `reviewer` after
+each change; security review goes through `security-auditor` before each
+release (see *Security audit before a release*). Delegation applies to
+fixes arising from review findings too, not just new feature work.
+`architect` returns a plan and
 per-worker briefs rather than dispatching anyone; issuing those dispatches
 is yours.
 
@@ -517,6 +519,27 @@ Before a fix lands, run its new tests against the code without the fix
 and record which fail; re-run if a test changes. A test that passes
 without the fix proves nothing about it. The session runs this red run,
 because `test-author` cannot.
+
+## Security audit before a release
+
+Run `security-auditor` before each release, not after each feature. A
+release is {{RELEASE_EVENT}}. A feature merges on the merge bar and
+`reviewer` alone; do not dispatch `security-auditor` for it unless the
+user asks for an audit.
+
+- Audit the commit you are about to release, with that commit checked
+  out: the auditor reads the working tree. Brief it to cover its whole
+  priority list, and give it the files changed since the last audited
+  release (`git diff --name-only <last audited commit>..HEAD`), so it
+  looks hardest at what is new. The first release has no such list.
+- Do not release until the audit has returned and no `critical` finding
+  is open. Put every `needs-validation` finding to the user before the
+  release, because only a human can settle it.
+- Re-audit the fixes before releasing. If anything else lands after the
+  audit, audit that change too: the audit covers the commit it read, not
+  the release name.
+- Record the audited commit in the release's pull request or notes, so
+  the next audit knows where to start.
 ````
 
 `agent-kit-coder` adds a paragraph to this for its no-Bash build, and an
@@ -526,6 +549,14 @@ supervisor protocol, which includes keeping the evidence it is given.
 transition tables, pure permission policies, ADR-recorded exemptions),
 whose text and installer notes are in `agent-kit-architect`. Delete it for
 a project with little state.
+
+`{{RELEASE_EVENT}}` says what counts as a release here, such as "pushing a
+version tag" or "a deployment to production". Pick an event that happens
+less often than a merge. If every merge to the default branch deploys, a
+release gate would run on each feature after all: ask the owner which
+deployments to audit, and write down the answer. The cost of this cadence
+is that a vulnerability can sit on the default branch, unaudited, until the
+next release.
 
 *Documentation style* covers new and changed text; it is not an order to
 rewrite what the project already has. If the project has its own style

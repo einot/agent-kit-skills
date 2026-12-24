@@ -643,9 +643,12 @@ the incident against it; each is refused.
 
 ```text
 architect ──interface──▶ test-author ──failing tests──▶ coder ──▶ reviewer
-                                                         │        security-auditor
+                                                         │
                                               supervisor ◀┘  (every dispatch)
 ```
+
+`security-auditor` is not in this per-change pipeline: it runs before a
+release.
 
 Every dispatch to `coder` must be paired with a `supervisor` review before
 its output is merged, pushed, or handed to another agent — see
