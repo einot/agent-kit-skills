@@ -357,7 +357,7 @@ harness-specific.
 | Placeholder | Meaning |
 | --- | --- |
 | `{{PROJECT}}` | Project name |
-| `{{MODEL}}` / `{{OWNER}}` | The pinned model, in words; who decides agent configuration ("the repo owner") |
+| `{{MODEL}}` / `{{OWNER}}` | The pinned model and effort, in words ("the newest Opus model, at high effort"); who decides agent configuration ("the repo owner") |
 
 Those are the only substitutions. The rest is deliberately
 project-agnostic: scope and honesty do not vary by codebase.
@@ -406,8 +406,19 @@ reader does not "fix" the inconsistency with the other agents.
 
 Pin with a floating alias (`model: opus`), never a versioned id: a
 versioned pin goes stale silently when a newer model ships, and the
-agent quietly falls behind the one it was meant to track. `effort:` can be
-pinned the same way. The block to append:
+agent quietly falls behind the one it was meant to track.
+
+Pin `effort:` with it, starting at `high`. Without it the agent can run at
+the model's default, which is `medium` on the current Opus and Sonnet
+models, whatever the session is set to. `agent-kit-architect`, *Pick a
+model*, gives the levels and the reasoning.
+
+```yaml
+model: opus
+effort: high
+```
+
+The block to append:
 
 ````markdown
 ## Your model

@@ -330,7 +330,9 @@ over-cautious is there because the obvious version of it was bypassed.
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='security-auditor' ALLOW_CMDS='{{ALLOW_CMDS}}' ALLOW_GIT_SUBCMDS='{{ALLOW_GIT_SUBCMDS}}' ALLOW_NODE_SCRIPTS='{{ALLOW_NODE_SCRIPTS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/bash-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='security-auditor' ALLOW_CMDS='{{ALLOW_CMDS}}' ALLOW_GIT_SUBCMDS='{{ALLOW_GIT_SUBCMDS}}' ALLOW_NODE_SCRIPTS='{{ALLOW_NODE_SCRIPTS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/bash-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -340,7 +342,9 @@ over-cautious is there because the obvious version of it was bypassed.
 ````
 
 Merge this entry into the file's existing `PreToolUse` array rather than
-replacing it.
+replacing it. Keep `"onFailure": "block"` and `timeout`: they refuse the
+call when the guard is missing or does not finish, and need Claude Code
+2.1.295 or later (see `agent-kit`, *Wire the guards*).
 
 The guard is **inert unless configured**, and that is its dangerous
 property. An empty `ALLOW_CMDS` exits 0. An unmatched `agent_type` exits
@@ -425,9 +429,19 @@ later reader does not "fix" the inconsistency with the other agents.
 Pin with a floating alias (`model: opus`), never a versioned id: a
 versioned pin goes stale silently when a newer model ships. An agent with
 no `model:` inherits the session's model, so pinning it also makes it
-ignore a deliberate session switch — which here is the point. `effort:`
-(`low`, `medium`, `high`, `xhigh`, `max`) can be pinned the same way. A
-ready-made block, to append to the agent file:
+ignore a deliberate session switch — which here is the point.
+
+Pin `effort:` with it, starting at `high`. Without it the agent can run at
+the model's default, which is `medium` on the current Opus and Sonnet
+models, whatever the session is set to. `agent-kit-architect`, *Pick a
+model*, gives the levels and the reasoning.
+
+```yaml
+model: opus
+effort: high
+```
+
+A ready-made block, to append to the agent file:
 
 ````markdown
 ## Your model
@@ -444,8 +458,9 @@ as an oversight. Agent configuration changes only on a direct instruction
 from {{OWNER}}.
 ````
 
-`{{MODEL}}` names the alias in words ("the newest Opus model"); `{{OWNER}}`
-is whoever decides agent configuration ("the repo owner", "the user").
+`{{MODEL}}` names the alias and effort in words ("the newest Opus model, at
+high effort"); `{{OWNER}}` is whoever decides agent configuration ("the repo
+owner", "the user").
 
 ## Parsing the output: extract, don't assume
 

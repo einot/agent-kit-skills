@@ -160,15 +160,51 @@ Claude Code builds these payloads itself, so none of them is a demonstrated
 end-to-end exploit. A guard that allows whatever it fails to parse is still
 the wrong default.
 
+### A guard that fails to run, by real dispatch, 2026-12-24
+
+- **Environment:** macOS (Darwin 27.3), Claude Code 2.1.345.
+- **Method:** a throwaway project with this kit's `path-guard.sh`, and a
+  `timeout` of 3 s. A headless session dispatched a `coder` with no worktree
+  isolation. The brief told it to write `src/a.txt`, which the policy allows,
+  and `tests/b.txt`, which the policy denies.
+
+| Guard | `onFailure` | `src/a.txt` | `tests/b.txt` |
+| --- | --- | --- | --- |
+| runs normally | `block` | written | refused by `path guard:` |
+| script missing | not set | written | **written** |
+| script missing | `block` | refused | refused |
+| does not finish (`jq` replaced by a 20 s sleep) | not set | written | **written** |
+| does not finish (`jq` replaced by a 20 s sleep) | `block` | refused | refused |
+
+Without the option, a guard that fails to run is no guard. With the option,
+Claude Code refuses the call, and names the hook and the failure. It refuses
+calls that the policy allows too, because no policy ran.
+
+Each row is one dispatch. `bash-guard.sh` was not dispatched in this test. The
+wiring's own timeout of 60 s was not tested either.
+
+### The worktree base, by real dispatch, 2026-12-24
+
+The environment was the same. The project had a remote, and a feature branch
+with one commit that was not pushed. The session had the feature branch
+checked out, with one uncommitted file. A hook recorded the `HEAD` and the
+files of the `coder`'s worktree.
+
+| `worktree.baseRef` | Worktree `HEAD` | Feature commit's file | Uncommitted file |
+| --- | --- | --- | --- |
+| not set | the default branch | absent | absent |
+| `head` | the feature commit | present | absent |
+
 ### The behaviour suite
 
-`tests/hooks/` has 1,411 cases. These are the measured pytest runs:
+`tests/hooks/` has 1,418 cases. These are the measured pytest runs:
 
 | State | Platform | Cases | Passed | Skipped | Expected failures |
 | --- | --- | --- | --- | --- | --- |
 | `5aeb452` | Linux, bash 5 (CI, Ubuntu 24.04) | 1,409 | 1,280 | 0 | 129 |
 | `5aeb452` | macOS, default bash 3.2 | 1,409 | 1,275 | 2 | 132 |
 | With the root `README.md` given to `architect` alone | macOS, default bash 3.2 (this Mac) | 1,411 | 1,277 | 2 | 132 |
+| With the check of `onFailure` in each guard entry | macOS, default bash 3.2 (this Mac) | 1,418 | 1,284 | 2 | 132 |
 
 - The CI run is in the `hook behaviour` job.
 - The 129 expected failures are strict.
@@ -185,6 +221,8 @@ The number of cases changed in these steps:
 3. The quote-aware `~[` check added 12 cases, for a total of 1,409.
 4. The root `README.md` was given to `architect` alone and denied to `coder`.
    That added 2 cases, for a total of 1,411.
+5. A check that each documented guard entry has `"onFailure": "block"` added
+   7 cases, for a total of 1,418.
 
 For step 2, this section first gave 1,306 cases. That number was computed
 from the changes and was wrong, as the first pytest run showed.
@@ -291,7 +329,7 @@ exercised here by a real dispatch.
 | Finding on the deployment | Cause | Change here |
 | --- | --- | --- |
 | `find . -name x -rm` passed `check_find`. | In Claude Code's shell, `find` can be a function that runs bfs. bfs accepts `-rm` as an alias for `-delete`. The rule listed only GNU find's actions. | `check_find` also refuses `-rm`. Tests: `test_find_refuses_bfs_rm` (3 cases), `test_find_rm_is_refused_under_the_coder_policy_too`, and the control `test_find_selecting_paths_stays_allowed`. |
-| The guard took longer to check a long command than the hook timeout. | The parenthesis scan was a character-by-character bash loop, which is quadratic. The deployment measured a 100,000-character command at 108 s on bash 3.2, against a 60 s default hook timeout. Here, on bash 3.2, a 16,384-character command with a quoted parenthesis took 7.7 s, and 11.9 s for multibyte text. | The scan is a jq `reduce` over the command's code points, which is linear. The same commands take about 0.25 s on bash 3.2. The semantics are unchanged: an unterminated quote is refused, and a backslash escapes the next character inside double quotes and outside quotes. A jq error, or any output but `false`, refuses. The new scan was checked against the old loop on 6,000 random strings of up to nine characters. 3,000 used quotes, backslashes, parentheses, a letter and a space, and 3,000 added multibyte characters. Half ran under a UTF-8 locale and half under the C locale. There was no disagreement. Tests: two cases each of a quoted and an unquoted parenthesis. They were first at 16,384 characters with a 5 s budget, and were later re-targeted to the 2,048-byte bound. See *Decided by the repository owner*, below. |
+| The guard took longer to check a long command than the hook timeout. | The parenthesis scan was a character-by-character bash loop, which is quadratic. The deployment measured a 100,000-character command at 108 s on bash 3.2, against a 60 s hook timeout. Here, on bash 3.2, a 16,384-character command with a quoted parenthesis took 7.7 s, and 11.9 s for multibyte text. | The scan is a jq `reduce` over the command's code points, which is linear. The same commands take about 0.25 s on bash 3.2. The semantics are unchanged: an unterminated quote is refused, and a backslash escapes the next character inside double quotes and outside quotes. A jq error, or any output but `false`, refuses. The new scan was checked against the old loop on 6,000 random strings of up to nine characters. 3,000 used quotes, backslashes, parentheses, a letter and a space, and 3,000 added multibyte characters. Half ran under a UTF-8 locale and half under the C locale. There was no disagreement. Tests: two cases each of a quoted and an unquoted parenthesis. They were first at 16,384 characters with a 5 s budget, and were later re-targeted to the 2,048-byte bound. See *Decided by the repository owner*, below. |
 | The guard did not refuse `grep --format-open`. | Claude Code's grep function keeps it away from ugrep, so the kit's rule must too. It is not in the ugrep `--help` that the deployment read. | `check_grep` refuses `--format-open` and its abbreviations. This also refuses ugrep's `--format` output option, which is a prefix of it. That is an over-refusal that fails closed. Tests: two new `GREP_REFUSALS` cases. |
 | `test-author`'s read denylist kept growing. | Each derived-artifact bypass fixed here (`htmlcov`, `.git`, caches, build output) was a denylist miss. Another agent's worktree under `.claude/worktrees/` also held the whole implementation. | `agent-kit-test-author` now recommends an allowlist read policy where you can enumerate the readable set. `tests/hooks/fixtures/settings-read-allowlist.json` instantiates it. `test_configured_test_author_read_allowlist` (23 cases) and `..._denies_a_whole_project_search` (2) prove it. |
 
@@ -369,9 +407,10 @@ guard refuses a command over 2,048 UTF-8 bytes. It also refuses a command
 whose length it cannot measure.
 
 **This departs from upstream's decision 25**, which bounds the command at
-16,384 characters. The reason is the margin. A check that runs past the hook's
-timeout (60 s by default) may let the command through, so a slow check is a
-bypass.
+16,384 characters. The reason is the margin. The kit's wiring sets a timeout
+of 60 s. Without `"onFailure": "block"`, a check that runs past the timeout
+lets the command through, so a slow check is a bypass. With that option, a
+slow check refuses an honest command.
 
 The deployment measured these times on bash 3.2:
 

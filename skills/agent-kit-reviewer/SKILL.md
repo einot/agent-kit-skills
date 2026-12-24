@@ -143,9 +143,10 @@ Extend `category` freely; it is a free-form slug by design.
 An agent with no `model:` line inherits the session's model, which is
 usually what you want here. If you do pin one, pin a floating alias
 (`model: opus`, `model: sonnet`), never a versioned id: a versioned pin
-goes stale silently when a newer model ships. `effort:` can be pinned the
-same way. If you rename or add review items, keep the `answers` keys in
-step with them.
+goes stale silently when a newer model ships. Pin `effort:` with it, or the
+agent can run at the model's default level instead of the session's (see
+`agent-kit-architect`, *Pick a model*). If you rename or add review items,
+keep the `answers` keys in step with them.
 
 ## Parsing the output: extract, don't assume
 

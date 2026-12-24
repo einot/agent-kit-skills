@@ -203,7 +203,9 @@ one settings entry can only carry one:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' EXEMPT_GLOBS='{{TEST_READ_EXEMPT_GLOBS}}' DENY_GLOBS='{{IMPL_DENY_GLOBS}} .claude .claude/* .git .git/* build build/* dist dist/* htmlcov htmlcov/* .coverage .coverage.* {{TOOL_CACHE_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' EXEMPT_GLOBS='{{TEST_READ_EXEMPT_GLOBS}}' DENY_GLOBS='{{IMPL_DENY_GLOBS}} .claude .claude/* .git .git/* build build/* dist dist/* htmlcov htmlcov/* .coverage .coverage.* {{TOOL_CACHE_GLOBS}}' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -212,7 +214,9 @@ one settings entry can only carry one:
         "hooks": [
           {
             "type": "command",
-            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' ALLOW_GLOBS='{{TEST_WRITE_ALLOW_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json .git .git/* */.git */.git/*' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+            "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' ALLOW_GLOBS='{{TEST_WRITE_ALLOW_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* CLAUDE.md */CLAUDE.md CLAUDE.local.md */CLAUDE.local.md .mcp.json */.mcp.json .git .git/* */.git */.git/*' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -234,7 +238,9 @@ project installs one read policy for `test-author`, not both:
   "hooks": [
     {
       "type": "command",
-      "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' ALLOW_GLOBS='{{TEST_READ_ALLOW_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* .git .git/* */.git */.git/*' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh"
+      "command": "SCOPE_AGENT_TYPES='test-author' PATH_ROOT='project' ALLOW_GLOBS='{{TEST_READ_ALLOW_GLOBS}}' DENY_GLOBS='.claude .claude/* */.claude */.claude/* .git .git/* */.git */.git/*' ${CLAUDE_PROJECT_DIR}/.claude/hooks/path-guard.sh",
+      "timeout": 60,
+      "onFailure": "block"
     }
   ]
 }
@@ -254,7 +260,7 @@ spec directory is unreadable until it is added.
 `tests/hooks/fixtures/settings-read-allowlist.json` in this bundle is this
 policy for the example layout, and CI proves it.
 
-Four things about this wiring are load-bearing:
+Five things about this wiring are load-bearing:
 
 - **Never use the agent file's `hooks:` frontmatter.** It is a documented
   field, but a guard declared there did not fire in the environment this
@@ -266,6 +272,10 @@ Four things about this wiring are load-bearing:
   agent that failure mode is worse than for the others: an unfenced
   `test-author` reads the implementation and writes tests that pass, and
   nothing in the output looks wrong.
+- **`"onFailure": "block"` and `timeout` stay on the entry.** They refuse
+  the call when the guard is missing or does not finish; without them
+  Claude Code lets it through. Needs Claude Code 2.1.295 or later. See
+  `agent-kit`, *Wire the guards*.
 - **`SCOPE_AGENT_TYPES` is required on both entries.** A `settings.json`
   hook is session-wide. Without the scope, the read denylist would blind
   the top-level session to the whole implementation tree.
