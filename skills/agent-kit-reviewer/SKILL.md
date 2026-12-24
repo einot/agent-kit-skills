@@ -179,8 +179,8 @@ The dispatching session, not the reviewer, decides what happens next:
 ## How it fits the rest of the kit
 
 ```text
-coder ──diff──▶ reviewer ──────▶ findings JSON ──▶ session ──▶ coder / architect
-                security-auditor ──▶ findings JSON ──┘
+each change:    coder ──diff──▶ reviewer ──▶ findings JSON ──▶ session ──▶ coder / architect
+each release:   security-auditor ─────────▶ findings JSON ──┘
 ```
 
 `reviewer` needs no `supervisor` pairing: with no Edit, no Write and no
